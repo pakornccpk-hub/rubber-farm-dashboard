@@ -889,6 +889,26 @@ function buildExpenseModel(records){
   return {expenseGroups:expenseGroups, expenseDetail:expenseDetail, expenseByMonth:expenseByMonth, monthsSeen:monthsSeen};
 }
 
+/* v0.2: วันที่จาก Google Sheet อาจมาเป็น 2026-01-04T17:00:00.000Z หรือ 05/01/2026 -> แปลงเป็น 5-Jan-26 */
+function normDate(v){
+  var s = String(v==null?'':v).trim(), d=null, m;
+  if(/^\d{4}-\d{2}-\d{2}/.test(s)){
+    d = s.length>10 ? new Date(s) : new Date(+s.slice(0,4), +s.slice(5,7)-1, +s.slice(8,10));
+  } else if((m = s.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4}|\d{2})$/))){
+    var y=+m[3]; if(y<100) y+=2000;
+    if(+m[2]<=12) d = new Date(y, +m[2]-1, +m[1]);
+  }
+  if(!d || isNaN(d.getTime())) return s;
+  var yr=d.getFullYear(); if(yr>2400) yr-=543;
+  return d.getDate()+'-'+MONTH_ORDER_EN[d.getMonth()]+'-'+String(yr).slice(-2);
+}
+function normDateRows(rows){
+  return rows.map(function(r){
+    var o={}; Object.keys(r).forEach(function(k){ o[k] = k.indexOf('วันที่')===0 ? normDate(r[k]) : r[k]; });
+    return o;
+  });
+}
+
 function computeDashboardData(incomeRecords, expenseRecords, incomeHeaders, expenseHeaders){
   var errs=[];
   var missIn = checkColumns(incomeHeaders, REQUIRED_INCOME_COLS);
@@ -897,11 +917,17 @@ function computeDashboardData(incomeRecords, expenseRecords, incomeHeaders, expe
   if(missEx.length) errs.push('ไฟล์ค่าใช้จ่าย: ไม่พบคอลัมน์ '+missEx.join(', '));
   if(errs.length) return {error:errs.join(' • ')};
 
+  incomeRecords = normDateRows(incomeRecords);
+  expenseRecords = normDateRows(expenseRecords);
+
   var inc = buildIncomeModel(incomeRecords);
   var exp = buildExpenseModel(expenseRecords);
 
   if(!inc.workersRaw.length) return {error:'ไม่พบแถวข้อมูลคนกรีดที่ใช้ได้ในไฟล์รายได้ (ตรวจสอบคอลัมน์ งวดที่ / ประเภท / วันที่ขาย)'};
-  if(!exp.expenseGroups.length) return {error:'ไม่พบแถวข้อมูลค่าใช้จ่ายที่ใช้ได้ในไฟล์ค่าใช้จ่าย (ตรวจสอบคอลัมน์ วันที่ / หลักหมวด / ค่าใช้จ่าย)'};
+  if(!exp.expenseGroups.length){
+    var x = expenseRecords[0]||{};
+    return {error:'ไม่พบแถวข้อมูลค่าใช้จ่ายที่ใช้ได้ในไฟล์ค่าใช้จ่าย (ตรวจสอบคอลัมน์ วันที่ / หลักหมวด / ค่าใช้จ่าย) — ตัวอย่างแถวแรก: วันที่="'+trimVal(x['วันที่'])+'" หลักหมวด="'+trimVal(x['หลักหมวด'])+'" หมวดค่าใช้จ่าย="'+trimVal(x['หมวดค่าใช้จ่าย'])+'"'};
+  }
 
   var monthsPresent = MONTH_ORDER_EN.filter(function(m){
     return inc.periods.some(function(p){return p.monthKey===m;}) || exp.monthsSeen[m];
@@ -3071,7 +3097,7 @@ function getAcidHtml(){
 function renderAcid(){
   return '<div class="row-head"><div><h2>🧪 สต๊อกน้ำกรดสวนยาง</h2><div class="subtext">'+
     (IS_LEADER ? 'บันทึกเบิกน้ำกรด · สั่งซื้อ/รับเข้า · สมุดบัญชีสต๊อก · ใบเบิกย้อนหลัง' : 'สรุปบัญชีสต๊อกน้ำกรด · ตั้งค่า · ตรวจนับ')+
-    ' — บันทึกลง Google Sheet ทันที (ฉบับร่าง v0.1)</div></div>'+
+    ' — บันทึกลง Google Sheet ทันที (ฉบับร่าง v0.2)</div></div>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><button class="btn" type="button" id="acidOpen">↗ เปิดเต็มหน้าจอ</button></div></div>'+
   '<iframe id="acidFrame" title="สต๊อกน้ำกรดสวนยาง" '+
     'style="display:block;width:100%;height:calc(100vh - 200px);min-height:600px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--bg-elev);box-shadow:var(--shadow-card);"></iframe>';
