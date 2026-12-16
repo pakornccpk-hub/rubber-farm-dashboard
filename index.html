@@ -768,10 +768,23 @@ function toNum(x){
 }
 function trimVal(x){ return String(x==null?'':x).trim(); }
 function extractMonthKey(dateStr){
-  var m = String(dateStr||'').match(/jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec/i);
-  if(!m) return null;
-  var s = m[0].toLowerCase();
-  return s.charAt(0).toUpperCase()+s.slice(1);
+  var str = String(dateStr||'');
+  var m = str.match(/jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec/i);
+  if(m){ var s = m[0].toLowerCase(); return s.charAt(0).toUpperCase()+s.slice(1); }
+  /* v0.3: เดือนภาษาไทย (ย่อ/เต็ม) เช่น "1 เม.ย. 26", "25-พ.ค.", "5 มกราคม 2569" */
+  var TH = [['Jan','ม.ค.','มกราคม'],['Feb','ก.พ.','กุมภาพันธ์'],['Mar','มี.ค.','มีนาคม'],['Apr','เม.ย.','เมษายน'],
+            ['May','พ.ค.','พฤษภาคม'],['Jun','มิ.ย.','มิถุนายน'],['Jul','ก.ค.','กรกฎาคม'],['Aug','ส.ค.','สิงหาคม'],
+            ['Sep','ก.ย.','กันยายน'],['Oct','ต.ค.','ตุลาคม'],['Nov','พ.ย.','พฤศจิกายน'],['Dec','ธ.ค.','ธันวาคม']];
+  var t = str.replace(/\s+/g,'');
+  for(var i=0;i<TH.length;i++){
+    if(t.indexOf(TH[i][2])!==-1) return TH[i][0];
+  }
+  for(var j=0;j<TH.length;j++){
+    var k = t.indexOf(TH[j][1]);
+    /* กัน "ม.ค." ไปชนกับท้าย "มี.ค." — ตัวอักษรก่อนหน้าต้องไม่ใช่ตัวอักษรไทย */
+    if(k!==-1 && (k===0 || !/[\u0E00-\u0E7F]/.test(t.charAt(k-1)))) return TH[j][0];
+  }
+  return null;
 }
 
 var REQUIRED_INCOME_COLS = ['งวดที่','คนกรีด','Zone','ประเภท','จน ต้นกรีด','นน [kg]','ราคาขาย','รวม','คนงาน','วันที่ขาย','จน วัน'];
@@ -3097,7 +3110,7 @@ function getAcidHtml(){
 function renderAcid(){
   return '<div class="row-head"><div><h2>🧪 สต๊อกน้ำกรดสวนยาง</h2><div class="subtext">'+
     (IS_LEADER ? 'บันทึกเบิกน้ำกรด · สั่งซื้อ/รับเข้า · สมุดบัญชีสต๊อก · ใบเบิกย้อนหลัง' : 'สรุปบัญชีสต๊อกน้ำกรด · ตั้งค่า · ตรวจนับ')+
-    ' — บันทึกลง Google Sheet ทันที (ฉบับร่าง v0.2)</div></div>'+
+    ' — บันทึกลง Google Sheet ทันที (ฉบับร่าง v0.3)</div></div>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><button class="btn" type="button" id="acidOpen">↗ เปิดเต็มหน้าจอ</button></div></div>'+
   '<iframe id="acidFrame" title="สต๊อกน้ำกรดสวนยาง" '+
     'style="display:block;width:100%;height:calc(100vh - 200px);min-height:600px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--bg-elev);box-shadow:var(--shadow-card);"></iframe>';
